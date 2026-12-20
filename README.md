@@ -44,6 +44,7 @@ You need [Node.js](https://nodejs.org) 22 or newer and the free **Expo Go** app 
 1. In the project folder, start the API and leave it running. If Windows Firewall asks, allow access on private networks.
 
    ```sh
+   python -m pip install -r requirements-api.txt
    python api.py
    ```
 
@@ -82,7 +83,7 @@ Reports go to a department by issue type. The deadline is 24, 12 or 4 hours depe
 | `ui/` | Shared components, map, sign-in cookie and stylesheet |
 | `api.py` | HTTP API for the mobile app |
 | `mobile/` | The mobile app: screens in `src/app`, texts in `src/lib/strings.ts`, map page in `map/` |
-| `tests/` | Run with `python -m unittest` |
+| `tests/` | Run with `python -m unittest` after installing `requirements-api.txt` |
 | `old-node-version/` | The earlier Node.js app, kept on this computer only. Safe to delete |
 
 ## Database
