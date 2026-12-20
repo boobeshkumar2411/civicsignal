@@ -1,11 +1,13 @@
 import streamlit as st
 
 from civicsignal import services
-from ui.components import page_title, paged_rows, plural
+from ui.components import page_title, paged_rows, show_notice
+from ui.text import t
 
+show_notice()
 reports = services.my_reports(st.session_state.user)
-still_open = sum(report.status != "Resolved" for report in reports)
-page_title("My complaints", f"{plural(len(reports), 'report')}, {still_open} still open" if reports else "")
-paged_rows(reports, key="mine", empty="You have not reported anything yet.")
-if st.button("Report an issue", type="primary"):
+still_open = sum(report.is_open for report in reports)
+page_title(t("nav_mine"), t("mine_summary", count=len(reports), open=still_open) if reports else "")
+paged_rows(reports, key="mine", empty=t("mine_empty"))
+if st.button(t("report_issue"), type="primary"):
     st.switch_page("views/report.py")

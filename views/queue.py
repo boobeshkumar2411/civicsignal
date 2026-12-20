@@ -6,6 +6,7 @@ import streamlit as st
 from civicsignal import services
 from civicsignal.domain import ADMIN_ROLES
 from ui.components import filtered_reports, page_title, paged_rows, show_notice
+from ui.text import t
 
 COLUMNS = ["Reference", "Issue", "Description", "District", "Location", "Department", "Urgency", "Reported at", "Status", "Deadline", "Sample"]
 
@@ -29,10 +30,10 @@ def to_csv(reports):
 user = st.session_state.user
 show_notice()
 with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", key="queue_head"):
-    page_title("Work queue", "Escalated first, then by nearest deadline.")
+    page_title(t("nav_queue"), t("queue_text"))
     export = st.container(width="content")
 matching = filtered_reports(services.staff_reports(user), key="queue")
 if user["role"] in ADMIN_ROLES:
-    export.download_button("Export CSV", to_csv(matching), "civicsignal-complaint-report.csv", "text/csv",
+    export.download_button(t("export_csv"), to_csv(matching), "civicsignal-complaint-report.csv", "text/csv",
                            icon=":material/download:", disabled=not matching, on_click="ignore")
 paged_rows(matching, key="queue")

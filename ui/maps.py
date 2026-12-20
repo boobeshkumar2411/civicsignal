@@ -4,6 +4,7 @@ from streamlit_folium import st_folium
 
 from civicsignal.domain import DISTRICTS, STATUS_COLORS
 from ui.components import esc
+from ui.text import issue_name, status_name
 
 
 def report_map(reports, district, *, key, picked=None, height=460):
@@ -16,8 +17,8 @@ def report_map(reports, district, *, key, picked=None, height=460):
             continue
         folium.CircleMarker(
             (report.latitude, report.longitude), radius=10, color="#ffffff", weight=3, fill=True, fill_opacity=1,
-            fill_color=STATUS_COLORS[report.status], bubbling_mouse_events=False, tooltip=report.issue.label,
-            popup=folium.Popup(f"<b>{report.issue.label}</b><br>{report.id}, {esc(report.place)}<br>{report.status_label}", max_width=240),
+            fill_color=STATUS_COLORS[report.status], bubbling_mouse_events=False, tooltip=issue_name(report.type),
+            popup=folium.Popup(f"<b>{esc(issue_name(report.type))}</b><br>{report.id}, {esc(report.place)}<br>{esc(status_name(report.status))}", max_width=240),
         ).add_to(layer)
     if picked:
         folium.Marker(picked, tooltip="Selected spot", icon=folium.Icon(color="red", icon="map-marker")).add_to(layer)
