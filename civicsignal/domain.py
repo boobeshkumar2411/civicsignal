@@ -22,16 +22,27 @@ DEPARTMENTS = list(dict.fromkeys(issue.department for issue in ISSUES.values()))
 
 URGENCY_HOURS = {"Standard": 24, "High": 12, "Safety critical": 4}
 
+# "Rejected" is shown for a report closed as not valid. The database stores it as
+# status Resolved with outcome "invalid", because the status column only allows four values.
 STATUS_LABELS = {
     "Escalated": "Escalated",
     "Attention": "Needs attention",
     "Progress": "In progress",
     "Resolved": "Resolved",
+    "Rejected": "Not valid",
 }
-STATUS_COLORS = {"Escalated": "#c93a2b", "Attention": "#d98e14", "Progress": "#2673b8", "Resolved": "#23855a"}
+STATUS_COLORS = {"Escalated": "#c93a2b", "Attention": "#d98e14", "Progress": "#2673b8", "Resolved": "#23855a", "Rejected": "#6b7b7d"}
+CLOSED = {"Resolved", "Rejected"}
 
 ADMIN_ROLES = {"admin", "super_admin"}
 STAFF_ROLES = ADMIN_ROLES | {"supervisor", "department_officer"}
+# Roles the admin can give on the Staff page. A supervisor handles reports in every department.
+STAFF_ROLE_LABELS = {"department_officer": "Department officer", "supervisor": "Supervisor", "admin": "Admin"}
+
+REOPEN_DAYS = 7  # How long a resident can reopen a resolved report
+STAFF_PASSWORD_LENGTH = 12
+
+LANGUAGES = {"en": "English", "ta": "தமிழ்", "hi": "हिन्दी", "te": "తెలుగు", "ml": "മലയാളം", "kn": "ಕನ್ನಡ"}
 
 DEFAULT_OFFICE = "Namakkal Panchayat Office"
 DEFAULT_DISTRICT = "Namakkal"

@@ -81,8 +81,27 @@ CREATE TABLE IF NOT EXISTS auditLogs (
     entityType TEXT NOT NULL,
     entityId TEXT,
     metadata TEXT NOT NULL
-)
+);
+
+CREATE TABLE IF NOT EXISTS reportEvents (
+    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+    reportNumber INTEGER NOT NULL REFERENCES reports (number),
+    timestamp TEXT NOT NULL,
+    actorId TEXT REFERENCES users (id),
+    kind TEXT NOT NULL,
+    fromStatus TEXT,
+    toStatus TEXT,
+    note TEXT
+);
+CREATE INDEX IF NOT EXISTS reportEvents_report ON reportEvents (reportNumber, sequence)
 """
+
+# Columns added after the first release. upgrade() adds any that an existing database lacks,
+# so data already in Turso or database.db is kept.
+ADDED_COLUMNS = {
+    "users": {"active": "INTEGER NOT NULL DEFAULT 1", "language": "TEXT NOT NULL DEFAULT 'en'"},
+    "reports": {"outcome": "TEXT", "afterImage": "TEXT", "confirmedAt": "TEXT"},
+}
 # Notes on the tables: reports.image holds a data URL; the public reference is CS-<number>;
 # sessions keep only a hash of each sign-in token. (No semicolons in comments: the Turso
 # client splits the schema on them.)
@@ -124,8 +143,14 @@ def insert(db, table, **values):
 
 
 def create_tables():
+    """Creates missing tables and columns. Safe to run on every start."""
     db = _open()
     try:
         db.executescript(SCHEMA)
+        for table, columns in ADDED_COLUMNS.items():
+            existing = {row[1] for row in db.execute(f"PRAGMA table_info({table})").fetchall()}
+            for name, definition in columns.items():
+                if name not in existing:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
     finally:
         db.close()

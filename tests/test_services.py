@@ -125,6 +125,7 @@ class ServiceTests(unittest.TestCase):
     def test_statistics(self):
         self.assertEqual(services.stats(), {"open": 3, "near_deadline": 0, "average_days": 1.4, "on_time_percent": 50})
         with database.connect(write=True) as db:
+            db.execute("DELETE FROM reportEvents")
             db.execute("DELETE FROM reports")
         self.assertIsNone(services.stats()["average_days"])
 

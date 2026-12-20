@@ -3,6 +3,10 @@
 It offers the parts of Python's sqlite3 that this project uses, so database.py
 can hand it to the services unchanged. Statements in one connection share a
 Turso "stream", which keeps BEGIN ... COMMIT transactions together.
+
+Every request is a trip over the internet, so statements whose answer is not needed
+(the opening PRAGMA and BEGIN) wait and travel with the next statement, and COMMIT
+travels with the request that closes the stream.
 """
 import base64
 
@@ -57,6 +61,12 @@ class Row(tuple):
         return list(self._index)
 
 
+# Sent with the next statement instead of on their own.
+DEFERRED = {"PRAGMA FOREIGN_KEYS = ON", "BEGIN", "BEGIN IMMEDIATE"}
+ENDING = {"COMMIT", "ROLLBACK", "END"}
+EMPTY_RESULT = {"cols": [], "rows": []}
+
+
 class Cursor:
     def __init__(self, result):
         names = [column["name"] for column in result["cols"]]
@@ -81,6 +91,7 @@ class Connection:
         self._url = url.replace("libsql://", "https://", 1).rstrip("/") + "/v2/pipeline"
         self._headers = {"Authorization": f"Bearer {token}"}
         self._baton = None
+        self._pending = []  # Deferred statements not sent yet
         self.in_transaction = False
 
     def _send(self, requests):
@@ -92,16 +103,28 @@ class Connection:
         return data["results"]
 
     def execute(self, sql, parameters=()):
-        statement = {"sql": sql, "args": [_encode(value) for value in parameters]}
-        result = self._send([{"type": "execute", "stmt": statement}])[0]
-        if result["type"] == "error":
-            raise TursoError(result["error"]["message"])
-        command = sql.lstrip().split(None, 1)[0].upper()
-        if command == "BEGIN":
-            self.in_transaction = True
-        elif command in ("COMMIT", "ROLLBACK", "END"):
+        statement = {"type": "execute", "stmt": {"sql": sql, "args": [_encode(value) for value in parameters]}}
+        normalized = " ".join(sql.split()).upper()
+        command = normalized.split(" ", 1)[0]
+        if normalized in DEFERRED:
+            self._pending.append(statement)
+            self.in_transaction = self.in_transaction or command == "BEGIN"
+            return Cursor(EMPTY_RESULT)
+
+        ending = command in ENDING
+        if ending and self.in_transaction is False and not self._baton:
+            return Cursor(EMPTY_RESULT)  # Nothing was ever sent, so there is nothing to end.
+        requests = [*self._pending, statement, *([{"type": "close"}] if ending else [])]
+        self._pending = []
+        if ending:
             self.in_transaction = False
-        return Cursor(result["response"]["result"])
+        results = self._send(requests)
+        if ending:
+            self._baton = None
+        for result in results:
+            if result["type"] == "error":
+                raise TursoError(result["error"]["message"])
+        return Cursor(results[len(requests) - (2 if ending else 1)]["response"]["result"])
 
     def executescript(self, script):
         for statement in script.split(";"):
@@ -109,6 +132,7 @@ class Connection:
                 self.execute(statement)
 
     def close(self):
+        self._pending = []
         if self._baton:
             try:
                 self._send([{"type": "close"}])
