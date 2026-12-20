@@ -172,6 +172,19 @@ def _require(user, roles=None):
         raise ServiceError("Your account does not have access to this.", "no_access")
 
 
+def _staff(user, roles=STAFF_ROLES):
+    """The page reuses the signed-in person's details for up to a minute. Staff actions read them
+    again, so a disabled officer, or one moved to another department, cannot act on the old ones."""
+    _require(user)
+    with connect() as db:
+        row = db.execute("SELECT * FROM users WHERE id = ? AND active = 1", [user["id"]]).fetchone()
+    if not row:
+        raise ServiceError("This account has been disabled.", "account_disabled")
+    user = _safe_user(row)
+    _require(user, roles)
+    return user
+
+
 def _audit(db, actor_id, action, entity_type, entity_id, **metadata):
     last = insert(db, "auditLogs", id=str(uuid.uuid4()), timestamp=to_text(now()), actorId=actor_id, action=action,
                   entityType=entity_type, entityId=entity_id, metadata=json.dumps(metadata))
@@ -457,14 +470,14 @@ def _handler_check(user, allowed_from):
 def acknowledge(user, reference, note=""):
     """An officer starts work: In progress, with a new deadline two days ahead.
     initialDueAt keeps the first deadline for the "resolved on time" figure."""
-    _require(user, STAFF_ROLES)
+    user = _staff(user)
     return _change(user, reference, "acknowledged", _handler_check(user, {"Attention", "Escalated"}),
                    lambda row: {"status": "Progress", "dueAt": to_text(now() + timedelta(days=WORK_DAYS))}, _note(note, False))
 
 
 def resolve(user, reference, note, photo=None):
     """An officer finishes the work. The note is required; the photo is the optional "after" picture."""
-    _require(user, STAFF_ROLES)
+    user = _staff(user)
     note = _note(note, True, "what was done")
     return _change(user, reference, "resolved", _handler_check(user, {"Attention", "Escalated", "Progress"}),
                    lambda row: {"status": "Resolved", "outcome": "fixed", "resolvedAt": to_text(now()), "confirmedAt": None,
@@ -473,7 +486,7 @@ def resolve(user, reference, note, photo=None):
 
 def reject(user, reference, note):
     """An officer closes a report as not valid, such as a duplicate or outside their area."""
-    _require(user, STAFF_ROLES)
+    user = _staff(user)
     note = _note(note, True, "the reason")
     return _change(user, reference, "rejected", _handler_check(user, {"Attention", "Escalated", "Progress"}),
                    lambda row: {"status": "Resolved", "outcome": "invalid", "resolvedAt": to_text(now()), "confirmedAt": None}, note)
@@ -481,7 +494,7 @@ def reject(user, reference, note):
 
 def set_status(user, reference, status, note=""):
     """The admin's override, to correct a mistake. Any status, including reopening a closed report."""
-    _require(user, ADMIN_ROLES)
+    user = _staff(user, ADMIN_ROLES)
     if status not in STATUS_LABELS:
         raise ServiceError("Choose a valid status.")
 
@@ -489,7 +502,9 @@ def set_status(user, reference, status, note=""):
         if status in CLOSED:
             return {"status": "Resolved", "outcome": "invalid" if status == "Rejected" else "fixed",
                     "resolvedAt": row["resolvedAt"] if row["status"] == "Resolved" else to_text(now())}
-        due = to_text(now() + timedelta(days=WORK_DAYS)) if status == "Progress" else row["dueAt"]
+        # A fresh deadline, as when reopening, so a report sent back does not show as overdue at once.
+        due = {"Progress": to_text(now() + timedelta(days=WORK_DAYS)),
+               "Attention": to_text(now() + timedelta(hours=URGENCY_HOURS[row["urgency"]]))}.get(status, row["dueAt"])
         return {"status": status, "outcome": None, "resolvedAt": None, "confirmedAt": None, "dueAt": due}
 
     return _change(user, reference, "status_changed", lambda row, before: None, update, _note(note, False))
@@ -497,7 +512,7 @@ def set_status(user, reference, status, note=""):
 
 def reassign(user, reference, department, note=""):
     """The admin sends a report to another department when it was routed wrongly."""
-    _require(user, ADMIN_ROLES)
+    user = _staff(user, ADMIN_ROLES)
     if department not in DEPARTMENTS:
         raise ServiceError("Choose a department.")
 
@@ -506,7 +521,7 @@ def reassign(user, reference, department, note=""):
             raise ServiceError("The report is already with that department.", "wrong_status")
 
     return _change(user, reference, "reassigned", check, lambda row: {"department": department},
-                   _note(note, False) or f"Moved to {department}", email=False)
+                   _note(note, False), email=False)
 
 
 def _sender_check(user):
@@ -575,7 +590,7 @@ def _staff_role(role, department):
 
 def create_staff(user, *, name, email, password, role, department=None):
     """Staff cannot sign up themselves: the admin creates their accounts here."""
-    _require(user, ADMIN_ROLES)
+    user = _staff(user, ADMIN_ROLES)
     name, email = name.strip()[:120], _clean_email(email)
     if len(name) < 2:
         raise ServiceError("Enter the person's full name.", "name_required")
@@ -600,7 +615,7 @@ def _staff_row(db, user, staff_id):
 
 
 def update_staff(user, staff_id, *, role, department=None):
-    _require(user, ADMIN_ROLES)
+    user = _staff(user, ADMIN_ROLES)
     department = _staff_role(role, department)
     with connect(write=True) as db:
         _staff_row(db, user, staff_id)
@@ -610,7 +625,7 @@ def update_staff(user, staff_id, *, role, department=None):
 
 def set_staff_active(user, staff_id, active):
     """Disabling also signs the person out everywhere."""
-    _require(user, ADMIN_ROLES)
+    user = _staff(user, ADMIN_ROLES)
     with connect(write=True) as db:
         _staff_row(db, user, staff_id)
         db.execute("UPDATE users SET active = ? WHERE id = ?", [int(bool(active)), staff_id])
@@ -621,7 +636,7 @@ def set_staff_active(user, staff_id, active):
 
 def reset_staff_password(user, staff_id, password):
     """Also signs the person out everywhere, so only the new password works."""
-    _require(user, ADMIN_ROLES)
+    user = _staff(user, ADMIN_ROLES)
     password_hash = _staff_password(password)
     with connect(write=True) as db:
         _staff_row(db, user, staff_id)

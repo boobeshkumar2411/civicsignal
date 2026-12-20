@@ -4,7 +4,7 @@ from civicsignal import services
 from civicsignal.domain import DEPARTMENTS, STAFF_ROLE_LABELS
 from civicsignal.services import ServiceError
 from ui.components import esc, page_title, show_error, show_notice, symbol
-from ui.text import department_name, t
+from ui.text import department_name, role_name, t
 
 user = st.session_state.user
 ROLES = list(STAFF_ROLE_LABELS)
@@ -47,13 +47,13 @@ with st.expander(t("add_staff"), icon=":material/person_add:"):
 
 for person in services.list_staff(user):
     me = person["id"] == user["id"]
-    role_text = t(f"role_{person['role']}") + (f" · {department_name(person['department'])}" if person["department"] else "")
+    role_text = role_name(person["role"]) + (f" · {department_name(person['department'])}" if person["department"] else "")
     badge = f'<span class="sample">{esc(t("you"))}</span>' if me else "" if person["active"] else f'<span class="status status-rejected">{esc(t("account_disabled"))}</span>'
     with st.container(key=f"staff_{person['id']}"):
         st.html(f"""<div class="staff-row"><span class="tile">{symbol("badge")}</span>
             <div><h3>{esc(person["name"])} {badge}</h3><p>{esc(person["email"])}</p></div><p class="staff-role">{esc(role_text)}</p></div>""")
-        if me:
-            continue
+        if me or person["role"] not in ROLES:
+            continue  # Roles from older data are left alone here.
         with st.popover(t("edit"), icon=":material/edit:"):
             new_role, new_department = role_fields(f"edit_{person['id']}", person["role"], person["department"])
             if st.button(t("save"), key=f"save_{person['id']}", type="primary"):

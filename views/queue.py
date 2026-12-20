@@ -5,7 +5,7 @@ import streamlit as st
 
 from civicsignal import services
 from civicsignal.domain import ADMIN_ROLES
-from ui.components import filtered_reports, page_title, paged_rows, show_notice
+from ui.components import filtered_reports, open_report, page_title, paged_rows, show_notice
 from ui.text import t
 
 COLUMNS = ["Reference", "Issue", "Description", "District", "Location", "Department", "Urgency", "Reported at", "Status", "Deadline", "Sample"]
@@ -37,3 +37,5 @@ if user["role"] in ADMIN_ROLES:
     export.download_button(t("export_csv"), to_csv(matching), "civicsignal-complaint-report.csv", "text/csv",
                            icon=":material/download:", disabled=not matching, on_click="ignore")
 paged_rows(matching, key="queue")
+if reference := st.session_state.pop("open_report", None):
+    open_report(reference)  # From a resident's /track link opened by staff

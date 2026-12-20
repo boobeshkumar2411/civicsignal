@@ -1,11 +1,14 @@
 """Pieces shared by several pages."""
 import html
 
+import httpx
+
 import streamlit as st
 
 from civicsignal import services
 from civicsignal.domain import ADMIN_ROLES, DEPARTMENTS, DISTRICTS, ISSUES, REOPEN_DAYS, STAFF_ROLES, STATUS_COLORS, STATUS_LABELS
 from civicsignal.services import ServiceError
+from civicsignal.turso import TursoError
 from ui.text import deadline_text, department_name, error_text, issue_name, moment, reported_text, status_name, t, urgency_name
 
 PAGE_SIZE = 8
@@ -198,6 +201,9 @@ def report_panel(reference):
             _resident_response(report)
     except ServiceError as error:
         show_error(error)
+    except (TursoError, httpx.HTTPError):
+        # The window can rerun by itself, outside the page's own catch.
+        st.error(t("error_offline"), icon=":material/cloud_off:")
 
 
 def open_report(reference):

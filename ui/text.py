@@ -350,6 +350,11 @@ def t(key, **values):
     return text.format(**values) if values else text
 
 
+def role_name(role):
+    """Older data can hold roles this version does not use; those are shown as stored."""
+    return t(f"role_{role}") if f"role_{role}" in TEXT else role
+
+
 def issue_name(kind):
     return i18n.name(i18n.ISSUE_NAMES, kind, language())
 

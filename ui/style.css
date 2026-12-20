@@ -298,6 +298,10 @@ p.action-text { margin: .25rem 0 0; color: var(--text); font-size: .9375rem; }
   .st-key-language_bar { margin: -.5rem 0 -0.75rem; }
   .staff-row { flex-wrap: wrap; }
   .staff-row .staff-role { flex-basis: 100%; padding-left: 3.75rem; }
+  /* On phones the Change button goes under the details instead of squeezing them. */
+  [class*="st-key-staff_"]:not(.st-key-staff_banner) { flex-wrap: wrap; }
+  [class*="st-key-staff_"]:not(.st-key-staff_banner) > :first-child { flex-basis: 100%; }
+  [class*="st-key-staff_"]:not(.st-key-staff_banner) > :not(:first-child) { margin-left: 3.75rem; }
 }
 
 /* Sign-in page: the street scene beside the sign-in box */
@@ -315,3 +319,6 @@ p.action-text { margin: .25rem 0 0; color: var(--text); font-size: .9375rem; }
   .st-key-hero_login { min-height: 420px; padding: 2rem 1.5rem 0; background-size: auto 210px, auto; }
   .st-key-login .st-key-panel_account { padding: 1.25rem; }
 }
+
+/* Holds the sign-in cookie script; takes no space. */
+.st-key-cookie_slot { position: absolute; width: 0; height: 0; overflow: hidden; }

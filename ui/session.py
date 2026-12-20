@@ -33,7 +33,9 @@ def forget_check():
 def sign_in(user):
     st.session_state.token = services.start_session(user)
     st.session_state.language = user["language"]
+    st.session_state.sync_language = True
     forget_check()
+    st.session_state.cookie_runs = 0
     st.session_state.cookie = f"{COOKIE}={st.session_state.token}; path=/; max-age={services.SESSION_DAYS * 86400}; SameSite=Lax"
 
 
@@ -49,6 +51,13 @@ def sign_out(user):
 
 def write_cookie():
     """Streamlit cannot set cookies itself. The value is a random token, safe inside a script."""
-    if cookie := st.session_state.pop("cookie", None):
-        st.html(f"<script>document.cookie = '{cookie}' + (location.protocol === 'https:' ? '; Secure' : '')</script>",
-                unsafe_allow_javascript=True)
+    # Written on the next few runs: a run that is cut short by another one can drop the script.
+    # The slot is always there, so the page below it keeps its place and open panels stay open.
+    slot = st.container(key="cookie_slot")
+    if not (cookie := st.session_state.get("cookie")):
+        return
+    runs = st.session_state.cookie_runs = st.session_state.get("cookie_runs", 0) + 1
+    if runs >= 3:
+        del st.session_state["cookie"], st.session_state["cookie_runs"]
+    slot.html(f"<script>document.cookie = '{cookie}' + (location.protocol === 'https:' ? '; Secure' : '')</script>",
+            unsafe_allow_javascript=True)

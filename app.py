@@ -35,11 +35,32 @@ def sign_in_at(url_path):
     return st.Page(show, title=t("nav_sign_in"), url_path=url_path)
 
 
+def redirect_at(url_path, target):
+    """Another role's page address, such as a resident's /track link opened by an officer, goes to this
+    person's own page instead of Streamlit's "Page not found" message. Staff get the report opened."""
+    def go():
+        if url_path == "track" and (reference := st.query_params.get("ref")):
+            st.session_state.open_report = reference
+        st.switch_page(target)
+    go.__name__ = f"redirect_{url_path}"
+    return st.Page(go, title=url_path, url_path=url_path)
+
+
+def hide_from_menu(url_paths):
+    """Streamlit lists every page in the menu, so the redirect pages are hidden with CSS."""
+    links = ", ".join(f'[data-testid=stNavigation] a[href$="/{path}"], header a[href$="/{path}"]' for path in url_paths)
+    st.html(f"<style>{links} {{ display: none !important; }}</style>")
+
+
 def language_menu(user):
     """Visitors choose here; signed-in people keep their choice, which emails also use."""
+    # The picker remembers its own value, so after signing in it is set to the account's language.
+    # Otherwise its old value would look like a new choice and overwrite the saved one.
+    if st.session_state.pop("sync_language", False) or "language_choice" not in st.session_state:
+        st.session_state.language_choice = st.session_state.language
     with st.container(key="language_bar", horizontal=True, horizontal_alignment="right"):
-        chosen = st.selectbox(t("language"), list(LANGUAGES), index=list(LANGUAGES).index(st.session_state.language),
-                              format_func=LANGUAGES.get, label_visibility="collapsed", key="language_choice", width=150)
+        chosen = st.selectbox(t("language"), list(LANGUAGES), format_func=LANGUAGES.get, label_visibility="collapsed",
+                              key="language_choice", width=150)
     if chosen != st.session_state.language:
         st.session_state.language = chosen
         if user:
@@ -85,7 +106,13 @@ else:
     else:
         pages = [page("home", "nav_home", default=True), page("report", "nav_report"), page("board", "nav_board"),
                  page("track", "nav_track"), page("mine", "nav_mine")]
-    current = st.navigation([*pages, page("account", "nav_account")], position="top")
+    pages.append(page("account", "nav_account"))
+    shown = {p.url_path or ("overview" if role in STAFF_ROLES else "home") for p in pages}  # The first page's is ""
+    first = "views/queue.py" if role in STAFF_ROLES else pages[0]
+    others = [path for path in ["sign_in", *PAGE_FILES] if path not in shown]
+    current = st.navigation([*pages, *(redirect_at(path, first if path == "track" else pages[0]) for path in others)],
+                            position="top")
+    hide_from_menu(others)
 language_menu(user)
 if target := st.session_state.pop("after_sign_in", None):
     st.switch_page(target)

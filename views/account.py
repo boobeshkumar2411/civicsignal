@@ -4,14 +4,14 @@ from civicsignal import services
 from civicsignal.services import ServiceError
 from ui import session
 from ui.components import esc, page_title, show_error, show_notice
-from ui.text import department_name, t
+from ui.text import department_name, role_name, t
 
 user = st.session_state.user
 show_notice()
 with st.container(key="account"):
     page_title(t("nav_account"))
     with st.container(key="panel_profile"):
-        role = t(f"role_{user['role']}") + (f" · {department_name(user['department'])}" if user["department"] else "")
+        role = role_name(user["role"]) + (f" · {department_name(user['department'])}" if user["department"] else "")
         st.html(f"""<div class="profile"><span>{esc(t("signed_in_as"))}</span><strong>{esc(user["name"])}</strong>
             <p>{esc(user["email"])}</p><p>{esc(role)}</p><p class="hint-text">{esc(t("language_note"))}</p></div>""")
         if st.button(t("sign_out"), icon=":material/logout:", width="stretch"):

@@ -119,6 +119,22 @@ class WorkflowTests(unittest.TestCase):
         self.refuse("wrong_status", services.reassign, self.admin, self.report.id, WATER)
         self.refuse("no_access", services.acknowledge, self.officer, self.report.id)  # No longer Roads & Transport
         self.assertEqual(self.kinds()[-2:], ["status_changed", "reassigned"])
+        self.assertIsNone(services.history(self.report.id, self.admin)[-1]["note"])  # No English-only note
+
+    def test_sending_an_overdue_report_back_gives_a_fresh_deadline(self):
+        with database.connect(write=True) as db:
+            db.execute("UPDATE reports SET dueAt = '2020-01-01T00:00:00.000Z'")
+        services.reject(self.officer, self.report.id, "Looks like a duplicate")
+        self.assertEqual(services.set_status(self.admin, self.report.id, "Attention").status, "Attention")
+
+    def test_staff_actions_use_the_saved_role_not_the_page_copy(self):
+        staff_id = services.create_staff(self.admin, name="Old Copy", email="copy@example.test", password="long password 1",
+                                         role="department_officer", department=ROADS)
+        copy = services.authenticate("copy@example.test", "long password 1")  # What the page keeps for a minute
+        services.update_staff(self.admin, staff_id, role="department_officer", department=WATER)
+        self.refuse("no_access", services.acknowledge, copy, self.report.id)  # Moved away from Roads & Transport
+        services.set_staff_active(self.admin, staff_id, False)
+        self.refuse("account_disabled", services.acknowledge, copy, self.report.id)
 
     def test_admin_manages_staff(self):
         self.refuse("short_password", services.create_staff, self.admin, name="New Officer", email="new@example.test",
