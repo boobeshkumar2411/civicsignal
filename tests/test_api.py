@@ -54,8 +54,9 @@ class ApiTests(unittest.TestCase):
         self.expect(404, "not_found", self.client.get(photo, headers=self.join("other@example.test")))
 
     def test_bad_requests(self):
-        for change in ({"latitude": None}, {"description": "x" * 1001}, {"type": "Other"}, {"latitude": 900}):
+        for change in ({"latitude": None}, {"description": "x" * 1001}, {"type": "Other"}):
             self.expect(400, "invalid", self.client.post("/api/reports", json={**SPOT, **change}, headers=self.person))
+        self.expect(400, "location_required", self.client.post("/api/reports", json={**SPOT, "latitude": 900}, headers=self.person))
         for photo in ("not base64!", base64.b64encode(b"<svg>").decode()):
             self.expect(400, "bad_photo", self.client.post("/api/reports", json={**SPOT, "photo": photo}, headers=self.person))
         self.expect(413, "bad_photo", self.client.post("/api/reports", content=b"x" * (api.MAX_BODY + 1), headers=self.person))
