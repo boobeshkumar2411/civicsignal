@@ -84,9 +84,6 @@ def submit(user):
     if not draft["description"].strip():
         st.error(t("describe_first"))
         return
-    if not user:
-        st.session_state.return_to = "views/report.py"
-        st.switch_page("views/sign_in.py")
     try:
         report = services.create_report(
             user, type=draft["type"], district=draft["district"], latitude=draft["spot"][0], longitude=draft["spot"][1],
@@ -118,7 +115,7 @@ def details_step():
                 <div><dt>{esc(t("issue"))}</dt><dd>{esc(issue_name(draft["type"]))}</dd></div>
                 <div><dt>{esc(t("location"))}</dt><dd>{esc(place)}, {esc(draft["district"])}</dd></div>
                 <div><dt>{esc(t("goes_to"))}</dt><dd>{esc(department_name(issue.department))}</dd></div></dl></div>""")
-            if st.button(t("submit_report") if user else t("sign_in_to_submit"), type="primary", width="stretch", key="submit"):
+            if st.button(t("submit_report"), type="primary", width="stretch", key="submit"):
                 submit(user)
             st.button(t("back"), width="stretch", on_click=go, args=[2], key="to_location")
 

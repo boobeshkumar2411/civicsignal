@@ -1,4 +1,6 @@
 """CivicSignal. Start with: python -m streamlit run app.py --server.address localhost"""
+import runpy
+
 import httpx
 import streamlit as st
 
@@ -17,8 +19,20 @@ def set_up():
     services.set_up()
 
 
+PAGE_FILES = ["home", "report", "board", "track", "mine", "account", "overview", "queue", "staff_map", "staff", "activity"]
+
+
 def page(file, key, **options):
     return st.Page(f"views/{file}.py", title=t(key), url_path=file, **options)
+
+
+def sign_in_at(url_path):
+    """The sign-in page under another page's address, so a saved or emailed link to that page
+    shows the sign-in page instead of Streamlit's "Page not found" message."""
+    def show():
+        runpy.run_path(str(theme.ROOT / "views" / "sign_in.py"), run_name="__main__")
+    show.__name__ = f"sign_in_{url_path}"
+    return st.Page(show, title=t("nav_sign_in"), url_path=url_path)
 
 
 def language_menu(user):
@@ -56,17 +70,22 @@ if "language" not in st.session_state:
     st.session_state.language = user["language"] if user else "en"
 role = user["role"] if user else None
 
-if role in STAFF_ROLES:
-    pages = [page("overview", "nav_overview", default=True), page("queue", "nav_queue"), page("staff_map", "nav_map")]
-    if role in ADMIN_ROLES:
-        pages += [page("staff", "nav_staff"), page("activity", "nav_activity")]
+if not user:
+    # Signed out, the sign-in page is the only page. A link from an email such as
+    # /track?ref=CS-1043 opens that report once the person has signed in.
+    if reference := st.query_params.get("ref"):
+        st.session_state.track = reference
+        st.session_state.return_to = "views/track.py"
+    current = st.navigation([page("sign_in", "nav_sign_in", default=True), *map(sign_in_at, PAGE_FILES)], position="hidden")
 else:
-    pages = [page("home", "nav_home", default=True), page("report", "nav_report"), page("board", "nav_board"), page("track", "nav_track")]
-    if user:
-        pages.append(page("mine", "nav_mine"))
-pages.append(page("account", "nav_account") if user else page("sign_in", "nav_sign_in"))
-
-current = st.navigation(pages, position="top")
+    if role in STAFF_ROLES:
+        pages = [page("overview", "nav_overview", default=True), page("queue", "nav_queue"), page("staff_map", "nav_map")]
+        if role in ADMIN_ROLES:
+            pages += [page("staff", "nav_staff"), page("activity", "nav_activity")]
+    else:
+        pages = [page("home", "nav_home", default=True), page("report", "nav_report"), page("board", "nav_board"),
+                 page("track", "nav_track"), page("mine", "nav_mine")]
+    current = st.navigation([*pages, page("account", "nav_account")], position="top")
 language_menu(user)
 if target := st.session_state.pop("after_sign_in", None):
     st.switch_page(target)
