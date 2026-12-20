@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+# Private settings: Turso token and staff passwords.
+.streamlit/secrets.toml
+# Created on first start; holds password hashes and resident photos.
+database.db
+database.db-*
+# The earlier Node.js version stays on this computer only.
+old-node-version/
+# An empty file npm made in this folder; the app's own is in mobile/.
+/package-lock.json

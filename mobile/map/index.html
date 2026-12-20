@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- The map shown inside the mobile app. api.py serves this folder at /map.
+     The app calls update(), and the map answers with send(). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>CivicSignal map</title>
+  <link rel="stylesheet" href="leaflet.css">
+  <style>
+    html, body, #map { height: 100%; margin: 0; background: #e4ebeb; }
+    .leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
+    .pin svg { display: block; width: 40px; height: 52px; fill: #c93a2b; stroke: #fff; stroke-width: 2; filter: drop-shadow(0 3px 3px rgb(20 40 43 / 35%)); }
+    .pin circle { fill: #fff; stroke: none; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="leaflet.js"></script>
+  <script>
+    const map = L.map('map', { zoomControl: false }).setView([11.22, 78.17], 13);
+    map.attributionControl.setPrefix(false);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
+    const reports = L.layerGroup().addTo(map);
+    const pinIcon = L.divIcon({
+      className: 'pin', iconSize: [40, 52], iconAnchor: [20, 51],
+      html: '<svg viewBox="0 0 32 42"><path d="M16 41S31 26 31 15.500a15 15 0 0 0-30 0C1 26 16 41 16 41z"/><circle cx="16" cy="15.500" r="5.500"/></svg>'
+    });
+    let pin = null;
+    let canPick = false;
+    let lastView = '';
+
+    function send(message) {
+      const text = JSON.stringify(message);
+      if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(text);
+      else if (window.parent !== window) window.parent.postMessage(text, '*');
+    }
+
+    // state: { markers: [{ id, latitude, longitude, color }], pin: [lat, lng] | null, canPick, view: { center, zoom } }
+    function update(state) {
+      canPick = state.canPick;
+      reports.clearLayers();
+      for (const marker of state.markers) {
+        L.circleMarker([marker.latitude, marker.longitude], {
+          radius: 12, color: '#fff', weight: 3, fillColor: marker.color, fillOpacity: 1, bubblingMouseEvents: false
+        }).on('click', () => send({ type: 'open', id: marker.id })).addTo(reports);
+      }
+      if (pin) pin.remove();
+      pin = state.pin ? L.marker(state.pin, { icon: pinIcon, zIndexOffset: 1000, interactive: false }).addTo(map) : null;
+      // Move only when the app asks for a new view, so the map never jumps under a finger.
+      const view = JSON.stringify(state.view);
+      if (view !== lastView) map.setView(state.view.center, state.view.zoom);
+      lastView = view;
+    }
+
+    map.on('click', ({ latlng }) => {
+      if (!canPick) return;
+      const spot = latlng.wrap();
+      send({ type: 'pick', latitude: spot.lat, longitude: spot.lng });
+    });
+    new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map'));
+    window.addEventListener('message', (event) => {
+      if (event.source === window.parent && typeof event.data === 'string' && event.data.startsWith('{"markers"')) update(JSON.parse(event.data));
+    });
+    send({ type: 'ready' });
+  </script>
+</body>
+</html>
