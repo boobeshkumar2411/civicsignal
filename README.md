@@ -37,6 +37,22 @@ Whenever Turso settings are present, the app uses Turso instead of `database.db`
 
 Free-plan limits: the app sleeps after a long time without visitors and wakes in about a minute on the next visit. Check Turso's current free-plan limits on its pricing page.
 
+### Email updates
+
+Residents get an email when their report is received, acknowledged, resolved or closed as not valid. Emails are free through a Gmail account:
+
+1. Use a separate Gmail account for the app, with 2-Step Verification turned on.
+2. Create an app password at <https://myaccount.google.com/apppasswords>. This is not the account's normal password.
+3. Add to the secrets (locally and on Streamlit):
+
+   ```toml
+   EMAIL_ADDRESS = "the-app-account@gmail.com"
+   EMAIL_APP_PASSWORD = "the 16-letter app password"
+   APP_URL = "https://your-app.streamlit.app"
+   ```
+
+Without these settings no emails are sent and everything else works. Gmail limits how many emails an account sends per day, which is plenty for a demo. Real SMS to Indian phones needs DLT registration and costs money per message, so it is not included.
+
 ## Run the mobile app
 
 You need [Node.js](https://nodejs.org) 22 or newer and the free **Expo Go** app from the Play Store or App Store. The phone and computer must be on the same Wi-Fi or hotspot.
@@ -66,10 +82,12 @@ To publish the app, host `api.py` on an https address, set `EXPO_PUBLIC_API_URL`
 
 ## What it does
 
-- **Residents** choose an issue, mark the spot on a map, describe it, add a photo and get a reference number. They can follow their own reports.
-- **Anyone** can browse the public board and map, or track a reference. `/track?ref=CS-1042` links straight to a report.
-- **Department officers** see the reports, descriptions and photos for their department.
-- **Admins** see everything, change statuses, export CSV and read the activity log.
+The website is in Tamil, English, Hindi, Telugu, Malayalam and Kannada. Each signed-in person's choice is remembered, and their emails use it too.
+
+- **Residents** choose an issue, mark the spot on a map, describe it, add a photo and get a reference number. They follow their reports, see the officers' notes, and within 7 days of a fix can confirm it or reopen the report.
+- **Officers** see the reports, descriptions and photos for their department. They **acknowledge** a report (In progress), **resolve** it with a required note and an optional "after" photo, or close it as **not valid** with a reason. Supervisors do this for every department.
+- **Admins** create, change, disable and reset staff accounts on the **Staff** page, change any status, move reports to another department, export CSV and read the activity log.
+- **Anyone** can browse the public board and map, or track a reference. `/track?ref=CS-1042` links straight to a report. Notes and staff names are only shown to the sender and staff.
 
 Reports go to a department by issue type. The deadline is 24, 12 or 4 hours depending on urgency, and an overdue report becomes Escalated. Moving one to In progress sets a new deadline two days ahead; the "resolved on time" figure still uses the original one. A second report of the same issue within about 200 m is refused while the first is open.
 

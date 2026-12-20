@@ -13,6 +13,9 @@ The project is now a **Python + Streamlit + SQLite** app. Sections 1 to 13 descr
 - Mobile app for residents: `mobile/` (Expo SDK 58, TypeScript, Expo Router) talks to `api.py` (FastAPI), which uses the same services and database. Run `python api.py`, then `npx expo start` in `mobile/`. Check with `npx tsc --noEmit`. Read the SDK 58 docs before using an Expo API.
 - App texts live in `mobile/src/lib/strings.ts` in English and Tamil. New `ServiceError`s that residents can meet need a `code` and a translation in `mobile/src/lib/api.ts`. `mobile/src/lib/domain.ts` mirrors `civicsignal/domain.py`.
 - The app map is `mobile/map/index.html`, served by `api.py` at `/map` and shown in a WebView.
+- Roles: residents report and confirm or reopen; officers (`department_officer`, `supervisor`) acknowledge, resolve or reject; admins manage staff on the Staff page and can override or reassign. Every step is stored in `reportEvents`.
+- Website texts live in `ui/text.py` in six languages (en, ta, hi, te, ml, kn); issue, status and department names in `civicsignal/i18n.py`. `tests/test_text.py` checks every language is complete.
+- Emails: `civicsignal/notify.py`, via Gmail with `EMAIL_ADDRESS` and `EMAIL_APP_PASSWORD`, sent on a background thread. No SMS: India requires paid DLT registration.
 - Escape resident text with `esc()` in any `st.html` or map popup.
 - Do not put a less-than sign in `ui/style.css`, even in a comment: Streamlit then drops the whole stylesheet.
 - Do not use Docker for anything: running, testing, hosting or building.
